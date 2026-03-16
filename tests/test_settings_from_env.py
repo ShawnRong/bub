@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
 from bub.builtin.settings import AgentSettings
+
+TEST_CODEX_HOME = Path("/codex-home")
+TEST_GITHUB_CONFIG_HOME = Path("/github-config-home")
 
 
 def _from_env_with(env: dict[str, str]) -> AgentSettings:
@@ -90,3 +94,13 @@ def test_from_env_os_environ_overrides_dotenv() -> None:
 
     assert isinstance(settings.api_key, dict)
     assert settings.api_key["openai"] == "sk-from-env"
+
+
+def test_from_env_oauth_homes() -> None:
+    settings = _from_env_with({
+        "BUB_CODEX_HOME": str(TEST_CODEX_HOME),
+        "BUB_GITHUB_CONFIG_HOME": str(TEST_GITHUB_CONFIG_HOME),
+    })
+
+    assert settings.codex_home == TEST_CODEX_HOME
+    assert settings.github_config_home == TEST_GITHUB_CONFIG_HOME

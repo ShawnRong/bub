@@ -24,6 +24,8 @@ class AgentSettings(BaseSettings):
     fallback_models: list[str] | None = None
     api_key: str | dict[str, str] | None = None
     api_base: str | dict[str, str] | None = None
+    codex_home: pathlib.Path | None = None
+    github_config_home: pathlib.Path | None = None
     api_format: Literal["completion", "responses", "messages"] = "completion"
     max_steps: int = 50
     max_tokens: int = DEFAULT_MAX_TOKENS

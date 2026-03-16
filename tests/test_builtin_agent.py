@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+import republic.auth as republic_auth
+import republic.auth.github_copilot as github_copilot
 import republic.auth.openai_codex as openai_codex
 from republic import ToolAutoResult
 
@@ -13,21 +16,47 @@ import bub.builtin.agent as agent_module
 from bub.builtin.agent import Agent
 from bub.builtin.settings import AgentSettings
 
+TEST_CODEX_HOME = Path("/codex-home")
+TEST_GITHUB_CONFIG_HOME = Path("/github-config-home")
 
-def test_build_llm_passes_codex_resolver_to_republic(monkeypatch) -> None:
+
+def test_build_llm_passes_oauth_resolvers_to_republic(monkeypatch) -> None:
     captured: dict[str, Any] = {}
-    resolver = object()
+    codex_resolver = object()
+    github_resolver = object()
+    combined_resolver = object()
 
     class FakeLLM:
         def __init__(self, *args: object, **kwargs: object) -> None:
             captured["args"] = args
             captured["kwargs"] = kwargs
 
+    def fake_multi_api_key_resolver(*resolvers: object) -> object:
+        captured["resolver_args"] = resolvers
+        return combined_resolver
+
     monkeypatch.setattr(agent_module, "LLM", FakeLLM)
-    monkeypatch.setattr(openai_codex, "openai_codex_oauth_resolver", lambda: resolver)
+
+    def fake_openai_codex_oauth_resolver(codex_home: Path | None = None) -> object:
+        captured["codex_home"] = codex_home
+        return codex_resolver
+
+    def fake_github_copilot_oauth_resolver(config_home: Path | None = None) -> object:
+        captured["github_config_home"] = config_home
+        return github_resolver
+
+    monkeypatch.setattr(openai_codex, "openai_codex_oauth_resolver", fake_openai_codex_oauth_resolver)
+    monkeypatch.setattr(github_copilot, "github_copilot_oauth_resolver", fake_github_copilot_oauth_resolver)
+    monkeypatch.setattr(republic_auth, "multi_api_key_resolver", fake_multi_api_key_resolver)
     monkeypatch.setattr(agent_module, "default_tape_context", lambda: "ctx")
 
-    settings = AgentSettings(model="openai:gpt-5-codex", api_key=None, api_base=None)
+    settings = AgentSettings(
+        model="openai:gpt-5-codex",
+        api_key=None,
+        api_base=None,
+        codex_home=TEST_CODEX_HOME,
+        github_config_home=TEST_GITHUB_CONFIG_HOME,
+    )
     tape_store = object()
 
     agent_module._build_llm(settings, tape_store)
@@ -35,7 +64,10 @@ def test_build_llm_passes_codex_resolver_to_republic(monkeypatch) -> None:
     assert captured["args"] == ("openai:gpt-5-codex",)
     assert captured["kwargs"]["api_key"] is None
     assert captured["kwargs"]["api_base"] is None
-    assert captured["kwargs"]["api_key_resolver"] is resolver
+    assert captured["codex_home"] == TEST_CODEX_HOME
+    assert captured["github_config_home"] == TEST_GITHUB_CONFIG_HOME
+    assert captured["resolver_args"] == (codex_resolver, github_resolver)
+    assert captured["kwargs"]["api_key_resolver"] is combined_resolver
     assert captured["kwargs"]["tape_store"] is tape_store
     assert captured["kwargs"]["context"] == "ctx"
 

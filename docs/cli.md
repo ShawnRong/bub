@@ -69,13 +69,15 @@ uv run bub chat --chat-id local --session-id cli:local
 
 ## `bub login`
 
-Authenticate with OpenAI Codex OAuth and persist the resulting credentials under `CODEX_HOME` (default `~/.codex`).
+Authenticate with a supported OAuth provider and persist the resulting credentials locally.
+
+OpenAI Codex uses `CODEX_HOME` (default `~/.codex`):
 
 ```bash
 uv run bub login openai
 ```
 
-Manual callback mode is useful when the local redirect server is unavailable:
+Manual callback mode is useful when the local redirect server is unavailable. `--manual` also skips auto-opening the browser:
 
 ```bash
 uv run bub login openai --manual --no-browser
@@ -86,6 +88,29 @@ After login, you can use an OpenAI model without setting `BUB_API_KEY`:
 ```bash
 BUB_MODEL=openai:gpt-5-codex uv run bub chat
 ```
+
+GitHub uses the GitHub device flow and stores credentials under `XDG_CONFIG_HOME/republic` (default `~/.config/republic`):
+
+```bash
+uv run bub login github
+uv run bub login github --no-browser
+uv run bub login github --manual
+```
+
+For GitHub, `--manual` means terminal-guided device flow without auto-opening the browser.
+
+If you log in with a custom auth directory, set the matching runtime env var so Bub can load the same credentials later:
+
+- `BUB_CODEX_HOME=/path/to/codex-home`
+- `BUB_GITHUB_CONFIG_HOME=/path/to/config-home`
+
+After login, you can use a GitHub Copilot-backed model without setting `BUB_API_KEY`:
+
+```bash
+BUB_MODEL=github-copilot:openai/gpt-4.1-mini uv run bub chat
+```
+
+GitHub model ids use the catalog form `<publisher>/<model>`, for example `openai/gpt-4.1-mini` or `openai/gpt-4.1-nano`.
 
 If the upstream endpoint expects a specific OpenAI-compatible request shape, set `BUB_API_FORMAT`:
 

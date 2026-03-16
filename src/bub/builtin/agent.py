@@ -266,6 +266,8 @@ def _resolve_tool_auto_result(output: ToolAutoResult) -> _ToolAutoOutcome:
 
 
 def _build_llm(settings: AgentSettings, tape_store: AsyncTapeStore) -> LLM:
+    from republic.auth import multi_api_key_resolver
+    from republic.auth.github_copilot import github_copilot_oauth_resolver
     from republic.auth.openai_codex import openai_codex_oauth_resolver
 
     return LLM(
@@ -273,7 +275,10 @@ def _build_llm(settings: AgentSettings, tape_store: AsyncTapeStore) -> LLM:
         api_key=settings.api_key,
         api_base=settings.api_base,
         fallback_models=settings.fallback_models,
-        api_key_resolver=openai_codex_oauth_resolver(),
+        api_key_resolver=multi_api_key_resolver(
+            openai_codex_oauth_resolver(settings.codex_home),
+            github_copilot_oauth_resolver(settings.github_config_home),
+        ),
         tape_store=tape_store,
         api_format=settings.api_format,
         context=default_tape_context(),
