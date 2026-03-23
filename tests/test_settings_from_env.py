@@ -90,3 +90,59 @@ def test_from_env_os_environ_overrides_dotenv() -> None:
 
     assert isinstance(settings.api_key, dict)
     assert settings.api_key["openai"] == "sk-from-env"
+
+
+def test_from_env_openai_compat_fallback_vars() -> None:
+    """OPENAI_API_KEY and OPENAI_API_BASE are used when BUB_ equivalents are absent."""
+    settings = _from_env_with({
+        "OPENAI_API_KEY": "sk-compat",
+        "OPENAI_API_BASE": "https://proxy.example.com/v1",
+    })
+
+    assert settings.api_key == "sk-compat"
+    assert settings.api_base == "https://proxy.example.com/v1"
+
+
+def test_from_env_model_name_fallback() -> None:
+    """MODEL_NAME is used as model when BUB_MODEL is absent."""
+    settings = _from_env_with({
+        "MODEL_NAME": "openai:gpt-4o",
+        "OPENAI_API_KEY": "sk-test",
+        "OPENAI_API_BASE": "https://proxy.example.com/v1",
+    })
+
+    assert settings.model == "openai:gpt-4o"
+
+
+def test_from_env_model_without_prefix_gets_openai_provider() -> None:
+    """A model name without a provider prefix is prepended with 'openai:' when api_base is set."""
+    settings = _from_env_with({
+        "MODEL_NAME": "anthropic.claude-4-6-sonnet",
+        "OPENAI_API_KEY": "sk-test",
+        "OPENAI_API_BASE": "https://proxy.example.com/v1",
+    })
+
+    assert settings.model == "openai:anthropic.claude-4-6-sonnet"
+
+
+def test_from_env_bub_model_takes_priority_over_model_name() -> None:
+    """BUB_MODEL takes priority over MODEL_NAME."""
+    settings = _from_env_with({
+        "BUB_MODEL": "openrouter:qwen/qwen3",
+        "MODEL_NAME": "gpt-4o",
+        "OPENAI_API_KEY": "sk-test",
+        "OPENAI_API_BASE": "https://proxy.example.com/v1",
+    })
+
+    assert settings.model == "openrouter:qwen/qwen3"
+
+
+def test_from_env_bub_api_key_takes_priority_over_openai_key() -> None:
+    """BUB_API_KEY takes priority over OPENAI_API_KEY."""
+    settings = _from_env_with({
+        "BUB_API_KEY": "sk-bub",
+        "OPENAI_API_KEY": "sk-openai",
+        "BUB_API_BASE": "https://api.example.com/v1",
+    })
+
+    assert settings.api_key == "sk-bub"

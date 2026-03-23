@@ -40,10 +40,18 @@ class AgentSettings(BaseSettings):
         loaded_env = dotenv_values(".env")
         loaded_env.update(os.environ)
 
-        api_key: str | dict[str, str] | None = loaded_env.get("BUB_API_KEY")
-        api_base: str | dict[str, str] | None = loaded_env.get("BUB_API_BASE")
+        api_key: str | dict[str, str] | None = loaded_env.get("BUB_API_KEY") or loaded_env.get("OPENAI_API_KEY")
+        api_base: str | dict[str, str] | None = loaded_env.get("BUB_API_BASE") or loaded_env.get("OPENAI_API_BASE")
+
+        model: str | None = loaded_env.get("BUB_MODEL") or loaded_env.get("MODEL_NAME")
+        if model and ":" not in model and api_base:
+            model = f"openai:{model}"
+
         if api_key and api_base:
-            return cls()
+            extra: dict[str, object] = {"api_key": api_key, "api_base": api_base}
+            if model is not None:
+                extra["model"] = model
+            return cls(**extra)
 
         if api_key is None:
             api_key = {}
@@ -60,4 +68,7 @@ class AgentSettings(BaseSettings):
                 provider = match.group(1).lower()
                 api_base[provider] = value
 
-        return cls(api_key=api_key or None, api_base=api_base or None)
+        extra: dict[str, str] = {}
+        if model is not None:
+            extra["model"] = model
+        return cls(api_key=api_key or None, api_base=api_base or None, **extra)
