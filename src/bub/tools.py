@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any, overload
 
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from republic import Tool
 from republic import tool as republic_tool
 
@@ -29,14 +29,20 @@ def _add_logging(tool: Tool) -> Tool:
             result = tool.handler(*args, **kwargs)
             if inspect.isawaitable(result):
                 result = await result
-        except Exception as exc:
-            from pydantic import ValidationError
-
+        except ValidationError as exc:
             elapsed_time = (time.monotonic() - start) * 1000
-            if isinstance(exc, ValidationError):
-                logger.warning("tool.call.invalid name={} elapsed_time={:.2f}ms error={}", tool.name, elapsed_time, exc)
-            else:
-                logger.exception("tool.call.error name={} elapsed_time={:.2f}ms", tool.name, elapsed_time)
+            logger.warning("tool.call.invalid name={} elapsed_time={:.2f}ms error={}", tool.name, elapsed_time, exc)
+            errors = "; ".join(
+                f"{' -> '.join(str(loc) for loc in e['loc'])}: {e['msg']}" if e.get("loc") else e["msg"]
+                for e in exc.errors()
+            )
+            required = tool.parameters.get("required", [])
+            properties = list(tool.parameters.get("properties", {}).keys())
+            hint = f" required={required} available={properties}" if required or properties else ""
+            return f"error: invalid arguments for tool '{tool.name}': {errors}.{hint} Retry with correct arguments."
+        except Exception:
+            elapsed_time = (time.monotonic() - start) * 1000
+            logger.exception("tool.call.error name={} elapsed_time={:.2f}ms", tool.name, elapsed_time)
             raise
         else:
             elapsed_time = (time.monotonic() - start) * 1000

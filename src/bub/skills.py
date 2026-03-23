@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 PROJECT_SKILLS_DIR = ".agents/skills"
+WORKSPACE_SKILLS_DIR = "workspaces/skills"
 LEGACY_SKILLS_DIR = ".agent/skills"
 SKILL_FILE_NAME = "SKILL.md"
 SKILL_SOURCES = ("project", "global", "builtin")
@@ -149,6 +150,9 @@ def _iter_skill_roots(workspace_path: Path) -> list[tuple[Path, str]]:
     for source in SKILL_SOURCES:
         if source == "project":
             roots.append((workspace_path / PROJECT_SKILLS_DIR, source))
+            workspace_skills_path = workspace_path / WORKSPACE_SKILLS_DIR
+            if workspace_skills_path.is_dir():
+                roots.append((workspace_skills_path, source))
             legacy_path = workspace_path / LEGACY_SKILLS_DIR
             if legacy_path.is_dir():
                 warnings.warn(

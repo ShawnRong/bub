@@ -131,7 +131,7 @@ def fs_read(path: str, offset: int = 0, limit: int | None = None, *, context: To
 
 @tool(context=True, name="fs.write")
 def fs_write(path: str, content: str, *, context: ToolContext) -> str:
-    """Write content to a text file."""
+    """Write content to a text file. Creates the file (and any parent directories) if it does not exist."""
     resolved_path = _resolve_path(context, path)
     resolved_path.parent.mkdir(parents=True, exist_ok=True)
     resolved_path.write_text(content, encoding="utf-8")

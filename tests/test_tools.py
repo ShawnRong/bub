@@ -53,6 +53,29 @@ async def test_tool_wrapper_logs_and_omits_context_from_log_payload(monkeypatch:
 
 
 @pytest.mark.asyncio
+async def test_tool_wrapper_returns_error_string_on_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    tool_name = "tests.validation_tool"
+    REGISTRY.pop(tool_name, None)
+    warnings: list[str] = []
+
+    def record_warning(message: str, *args: Any, **kwargs: Any) -> None:
+        warnings.append(message.format(*args, **kwargs))
+
+    monkeypatch.setattr(logger, "warning", record_warning)
+
+    @tool(name=tool_name)
+    def validation_tool(required_arg: str) -> str:
+        return required_arg
+
+    result = await validation_tool.run()
+
+    assert isinstance(result, str)
+    assert result.startswith("error: invalid arguments for tool 'tests.validation_tool':")
+    assert len(warnings) == 1
+    assert "tool.call.invalid" in warnings[0]
+
+
+@pytest.mark.asyncio
 async def test_tool_wrapper_logs_failures_before_reraising(monkeypatch: pytest.MonkeyPatch) -> None:
     tool_name = "tests.failing_tool"
     REGISTRY.pop(tool_name, None)
